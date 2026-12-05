@@ -245,6 +245,17 @@ async def link_discord(server_id: int, attendee_id: int, discord_id: int) -> boo
     await _db.commit()
     return cur.rowcount > 0
 
+async def get_attendee_from_discord(server_id: int, discord_id: int) -> aiosqlite.Row:
+    async with _db.execute(
+        """
+        SELECT * FROM attendance t
+        JOIN attendees a ON a.attendee_id = t.attendee_id
+        WHERE t.server_id = ? AND a.discord_id = ?
+        """,
+        (server_id, discord_id),
+    ) as cur:
+        return await cur.fetchone()
+
 async def get_attendees(server_id: int, event_id: str) -> list[aiosqlite.Row]:
     async with _db.execute(
         """

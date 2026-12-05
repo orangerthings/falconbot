@@ -8,6 +8,7 @@ import re
 from zoneinfo import ZoneInfo, available_timezones
 
 import utils.db as db
+import utils.jsondata as jdata
 import utils.embed as embed_helpers
 import utils.localization as l
 from utils.reminders import format_reminder_message, split_discord_message
@@ -222,13 +223,7 @@ class ExtensionCog(commands.Cog):
     @app_commands.guild_only()
     async def help(self, interaction: discord.Interaction):
         await interaction.response.send_message(
-            "**Attendance bot commands**\n"
-            "`/attendance setup` — choose the reminder channel, message template, timezone, and reminder times (default reminder: 3 hours before).\n"
-            "`/attendance setup_sheets` — connect an attendance spreadsheet.\n"
-            "`/attendance edit` — change one bot or spreadsheet setting.\n"
-            "`/attendance get_attendance` — view attendance for a meeting.\n"
-            "`/attendance link_discord` and `/attendance unlink_discord` — link attendee names to Discord members.\n\n"
-            "Message template fields: `{meeting}`, `{date}`, `{time}`, `{end_time}`, `{users}`, `{attendees}`, `{maybe}`, `{potential}`, `{not_attending}`, `{unknown}`, `{spreadsheet}`.",
+            jdata.read_file("extensions/attendance/help.md"),
             ephemeral=True,
         )
 
@@ -541,12 +536,29 @@ class ExtensionCog(commands.Cog):
         else:
             await interaction.response.send_message(l.get("attendance.unlink_discord_failed_message"))
 
+    @extension_commands.command(name="unlink_discord_self")
+    @app_commands.guild_only()
+    async def unlink_discord_self(self, interaction: discord.Interaction):
+        if await db.unlink_discord(interaction.guild.id, (await db.get_attendee_from_discord(interaction.guild.id, interaction.user.id))["attendee_id"]):
+            await interaction.response.send_message(l.get("attendance.unlink_discord_message"))
+        else:
+            await interaction.response.send_message(l.get("attendance.unlink_discord_failed_message"))
+
     @extension_commands.command(name="link_discord")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     @app_commands.autocomplete(name=attendee_name_autocomplete)
     async def link_discord(self, interaction: discord.Interaction, name: int, member: discord.Member):
         if await db.link_discord(interaction.guild.id, name, member.id):
+            await interaction.response.send_message(l.get("attendance.link_discord_message"))
+        else:
+            await interaction.response.send_message(l.get("attendance.link_discord_failed_message"))
+            
+    @extension_commands.command(name="link_discord_self")
+    @app_commands.guild_only()
+    @app_commands.autocomplete(name=attendee_name_autocomplete)
+    async def link_discord_self(self, interaction: discord.Interaction, name: int):
+        if await db.link_discord(interaction.guild.id, name, interaction.user.id):
             await interaction.response.send_message(l.get("attendance.link_discord_message"))
         else:
             await interaction.response.send_message(l.get("attendance.link_discord_failed_message"))
